@@ -1,359 +1,101 @@
-<!DOCTYPE html>
-<html>
-<head>
-    <title>{% block title %}Community Page{% endblock %}</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
-    <style>
-        body {
-    font-family: 'Arial', sans-serif;
-    background-color: #f8f9fa;
-    margin: 0;
-    padding: 0;
-}
-
-.container1 {
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    height: 100vh;
-}
-
-.chat-list {
-    width: 30%;
-    padding: 20px;
-    border-right: 1px solid #ccc;
-    box-sizing: border-box;
-}
-
-.chat-list ul {
-    list-style-type: none;
-    padding: 0;
-}
-
-.chat-list h2 {
-    margin-bottom: 20px; 
-}
-
-.chat-list li {
-    margin-bottom: 10px;
-    display: flex;
-    align-items: center;
-}
-
-.chat-space {
-    flex: 1;
-    padding: 10px;
-    border: 1px solid #ccc;
-    border-radius: 10px;
-    text-align: center;
-    cursor: pointer;
-    background-color: var(--primary-color);
-    background: linear-gradient(135deg, #6cbff7, #65d6ab);
-    position: relative;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    transition: transform 0.3s ease;
-}
-
-.chat-space:hover {
-    transform: translateY(-5px);
-}
-
-.chat-space .add-member-btn {
-    background-color: var(--primary-color);
-    border: none;
-    cursor: pointer;
-    font-size: 20px;
-    color: #fff;
-    width: 30px;
-    height: 30px;
-    border-radius: 50%;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-}
-
-.chat-space .add-member-btn:hover::before {
-    content: "Add new member";
-    position: absolute;
-    bottom: 100%;
-    left: 50%;
-    transform: translateX(-50%);
-    background-color: rgba(0, 0, 0, 0.5);
-    color: white;
-    padding: 5px;
-    border-radius: 5px;
-    font-size: 12px;
-    z-index: 1;
-    display: none;
-}
-
-.chat-space .add-member-btn:hover::before {
-    display: block;
-}
-
-.create-chat {
-    margin-top: 20px;
-}
-
-.chat-display {
-    flex: 1;
-    padding: 20px;
-    box-sizing: border-box;
-}
-
-.chat-display h2 {
-    margin-top: 0;
-}
-
-.btn {
-    padding: 10px 20px;
-    font-size: 16px;
-    background-color: var(--primary-color);
-    color: #fff;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-    transition: background-color 0.3s, color 0.3s;
-}
-
-.btn:hover {
-    background-color: #0056b3;
-}
-
-
-.popup-form {
-    display: none;
-    position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    background-color: white;
-    padding: 20px;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-    z-index: 1000;
-}
-
-.overlay {
-    display: none;
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background-color: rgba(0, 0, 0, 0.5);
-    z-index: 999;
-}
-    </style>
-</head>
-<body>
-    <nav class="navbar navbar-expand-lg navbar-light bg-light" style="margin-right:0; margin-left:0; padding-right:0; padding-left:0;">
-        <div class="container">
-            <a class="navbar-brand" href="/">Fitness Dashboard</a>
-            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav"
-                    aria-controls="navbarNav" aria-expanded="false" aria-label="Toggle navigation">
-                <span class="navbar-toggler-icon"></span>
-            </button>
-            <div class="collapse navbar-collapse" id="navbarNav">
-                <ul class="navbar-nav me-auto">
-                    <li class="nav-item">
-                        <a class="nav-link" href="/leaderboard">Leaderboard</a>
+{% extends 'base.html' %}
+{% block title %}Community · HealthHarbor{% endblock %}
+{% block content %}
+<div class="container mt-4">
+    <div class="row g-3">
+        <div class="col-md-4">
+            <div class="chat-list">
+                <h2><i class="bi bi-people-fill"></i> Your Chat Spaces</h2>
+                <ul>
+                    {% for space in userData|default([]) %}
+                    <li>
+                        <div class="chat-space" onclick="selectChat('{{ space.chat_name }}', event)">
+                            <span>{{ space.chat_name }}</span>
+                            <button class="add-member-btn" type="button" onclick="openAddMemberPopup('{{ space.chat_name }}', event)">+</button>
+                        </div>
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/">Dashboard</a>
+                    {% else %}
+                    <li class="hh-empty-state py-3">
+                        <i class="bi bi-chat-square-heart"></i>
+                        No chat spaces yet — create one below.
                     </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/profile">Profile</a>
-                    </li>
-                    <li class="nav-item">
-                        <a class="nav-link" href="/logout">Logout</a>
-                    </li>
+                    {% endfor %}
                 </ul>
-               
+                <div class="create-chat">
+                    <button class="btn btn-primary w-100" type="button" onclick="openPopup()">
+                        <i class="bi bi-plus-lg"></i> Create New Chat Space
+                    </button>
+                </div>
             </div>
         </div>
-    </nav>    
-    <div class="container1">
-        <div class="chat-list">
-            <h2>Existing Chats</h2>
-            <ul id="chatList">
-                <!-- List of existing chat spaces will be dynamically added here -->
-                {% for user in userData %}
-                <li>
-                    <div class="chat-space" onclick="selectChat('{{ user.chat_name }}', event)">
-                        <span>{{ user.chat_name }}</span>
-                        <button class="add-member-btn" onclick="openAddMemberPopup('{{ user.chat_name }}')">+</button>
-                    </div>
-                </li>
-                {% endfor %}
-            </ul>
-            <div class="create-chat">
-                <button class="btn" onclick="openPopup()">Create New Chat Space</button>
+        <div class="col-md-8">
+            <div class="chat-display">
+                <div class="hh-empty-state">
+                    <i class="bi bi-chat-dots"></i>
+                    Pick a chat space on the left to open it.
+                </div>
             </div>
         </div>
-        <div class="chat-display" id="chatDisplay">
-            <!-- Chat content will be displayed here -->
+    </div>
+</div>
+
+<div class="overlay" id="overlay" onclick="closePopup()"></div>
+
+<div class="popup-form" id="popupForm">
+    <h3>Create New Chat Space</h3>
+    <form method="post" action="{{ url_for('community') }}">
+        <label for="newChatName">Chat Space Name</label>
+        <input type="text" id="newChatName" placeholder="e.g. Morning Runners" name="newChatName" required>
+        <label for="newChatCode">Chat Space Code</label>
+        <input type="text" id="newChatCode" placeholder="A code for this space" name="newChatCode" required>
+        <div class="buttons-row">
+            <button type="button" class="btn btn-secondary" onclick="closePopup()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Create</button>
         </div>
-    </div>
+    </form>
+</div>
 
-    <footer class="footer mt-auto py-3 bg-light">
-        <div class="container">
-            <span class="text-muted">Â© 2024 Community App. All rights reserved.</span>
+<div class="popup-form" id="addMemberPopup">
+    <h3>Add New Member</h3>
+    <form method="post" action="{{ url_for('community') }}">
+        <input type="hidden" id="selectedChat" name="chatName" value="">
+        <label for="memberName">Member Name</label>
+        <input type="text" id="memberName" name="memberName" placeholder="Enter their username" required>
+        <div class="buttons-row">
+            <button type="button" class="btn btn-secondary" onclick="closeAddMemberPopup()">Cancel</button>
+            <button type="submit" class="btn btn-primary">Add</button>
         </div>
-    </footer>
-    <div class="overlay" id="overlay" onclick="closePopup()"></div>
-    <div class="popup-form" id="popupForm">
-        <h3>Create New Chat Space</h3>
-        <form method="post" class="buttons" onsubmit="createChatSpace()">
-            <div>
-                <label for="newChatName">Chat Space Name:</label>
-                <input type="text" id="newChatName" placeholder="Enter chat space name" name="newChatName" required /><br>
-                <label for="newChatCode">Chat Space Code:</label>
-                <input type="text" id="newChatCode" placeholder="Enter chat space code" name="newChatCode" required /><br>
-            </div>
-            <button type="button" class="btn" onclick="closePopup()">Cancel</button>
-            <button type="submit" class="btn">Create</button>
-        </form>
-    </div>
-    
-    <div class="popup-form" id="addMemberPopup">
-        <h3>Add New Member</h3>
-        <form onsubmit="addMember()" method="post">
-            <!-- Hidden input field to store the selected chat name -->
-            <input type="hidden" id="selectedChat" name="chatName" value="" />
-            <label for="memberName">Member Name:</label>
-            <input type="text" id="memberName" name="memberName" placeholder="Enter member name" required /><br>
-            <button type="button" class="btn" onclick="closeAddMemberPopup()">Cancel</button>
-            <button type="submit" class="btn">Add</button>
-        </form>
-    </div>
+    </form>
+</div>
+{% endblock %}
 
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
-    <script src="{{ url_for('static', filename='js/script.js') }}"></script>
-    <script>
-        // Function to open the popup form
-        function openPopup() {
-            var popupForm = document.getElementById("popupForm");
-            var overlay = document.getElementById("overlay");
-            popupForm.style.display = "block";
-            overlay.style.display = "block";
-        }
+{% block scripts %}
+<script>
+    function openPopup() {
+        document.getElementById("popupForm").style.display = "block";
+        document.getElementById("overlay").style.display = "block";
+    }
 
-        // Function to close the popup form
-        function closePopup() {
-            var popupForm = document.getElementById("popupForm");
-            var overlay = document.getElementById("overlay");
-            popupForm.style.display = "none            ";
-            overlay.style.display = "none";
-        }
+    function closePopup() {
+        document.getElementById("popupForm").style.display = "none";
+        document.getElementById("overlay").style.display = "none";
+    }
 
-        // Function to create a new chat space
-        function createChatSpace() {
-            var chatNameInput = document.getElementById("newChatName");
-            var chatName = chatNameInput.value.trim();
-            if (chatName !== "") {
-                // Add logic to create the chat space
-                alert("Chat space created: " + chatName);
-                // Close the popup form after creation
-                closePopup();
-            } else {
-                alert("Please enter a valid chat space name.");
-            }
-            return false; // Prevent form submission
-        }
+    function openAddMemberPopup(chatName, event) {
+        event.stopPropagation();
+        document.getElementById('selectedChat').value = chatName;
+        document.getElementById("addMemberPopup").style.display = "block";
+        document.getElementById("overlay").style.display = "block";
+    }
 
-        // Function to open the add member popup
-        function openAddMemberPopup(chatName) {
-            var addMemberPopup = document.getElementById("addMemberPopup");
-            var overlay = document.getElementById("overlay");
-            addMemberPopup.style.display = "block";
-            overlay.style.display = "block";
-            // Set the value of the hidden input field for chatName
-            document.getElementById('selectedChat').value = chatName;
-        }
+    function closeAddMemberPopup() {
+        document.getElementById("addMemberPopup").style.display = "none";
+        document.getElementById("overlay").style.display = "none";
+    }
 
-        // Function to close the add member popup
-        function closeAddMemberPopup() {
-            var addMemberPopup = document.getElementById("addMemberPopup");
-            var overlay = document.getElementById("overlay");
-            addMemberPopup.style.display = "none";
-            overlay.style.display = "none";
-        }
-
-        function addMember() {
-            var memberNameInput = document.getElementById("memberNameInput");
-            var chatNameInput = document.getElementById("chatName");
-            var memberName = memberNameInput.value.trim();
-            var chatName = document.getElementById('selectedChat').value;
-            if (memberName !== "") {
-                // Set the values of hidden input fields
-                chatNameInput.value = chatName;
-                memberNameInput.value = memberName;
-                // Submit the form asynchronously using AJAX
-                fetch('/community', {
-                    method: 'POST',
-                    body: new FormData(document.getElementById('addMemberForm'))
-                })
-                .then(response => {
-                    if (!response.ok) {
-                        throw new Error('Network response was not ok');
-                    }
-                    return response.text();
-                })
-                .then(data => {
-                    console.log(data); // Handle the response data if needed
-                })
-                .catch(error => {
-                    console.error('There was a problem with your fetch operation:', error);
-                });
-            } else {
-                alert("Please enter a valid member name.");
-            }
-            return false; // Prevent form submission
-        }
-
-        // Example: Load existing chat spaces dynamically
-        window.onload = function() {
-            var chatList = document.getElementById("chatList");
-            //var existingChats = ["Chat Space 1", "Chat Space 2", "Chat Space 3"];
-            const fs = require('fs')
-            fs.readFile('storage\\userData.txt', (err, inputD) => {
-                if (err) throw err;
-                inputD = eval(inputD);
-            })
-            var existingChats = inputD
-            console.log(existingChats)
-            existingChats.forEach(function(chat) {
-                var listItem = document.createElement("li");
-                var chatSpace = document.createElement("div");
-                chatSpace.className = "chat-space";
-                chatSpace.textContent = chat['chat_name'];
-                chatSpace.onclick = function() {
-                    selectChat(chat['chat_name']);
-                };
-                var addMemberBtn = document.createElement("button");
-                addMemberBtn.className = "add-member-btn";
-                addMemberBtn.textContent = "+";
-                addMemberBtn.onclick = function(event) {
-                    event.stopPropagation(); // Prevent the chat space click event from firing
-                    openAddMemberPopup();
-                };
-                chatSpace.appendChild(addMemberBtn);
-                listItem.appendChild(chatSpace);
-                chatList.appendChild(listItem);
-            });
-        };
-
-        function selectChat(chatName, event) {
-            var chatDisplay = document.getElementById("chatDisplay");
-            if (event.target.className!== "add-member-btn") {
-                window.location.href = `http://127.0.0.1:5000/community/${chatName}`;
-                // Additional logic to display chat content can be added here
-            }
-        }
-    </script>
-</body>
-</html>
+    function selectChat(chatName, event) {
+        if (event.target.classList.contains('add-member-btn')) return;
+        window.location.href = `/community/${encodeURIComponent(chatName)}`;
+    }
+</script>
+{% endblock %}

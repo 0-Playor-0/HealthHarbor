@@ -1,36 +1,83 @@
-# Health Harbor
-Our team's project for hackathon of 2024. More description coming soon
+# HealthHarbor
 
-Introduction:
-Health Harbour is a comprehensive fitness platform designed to support users in achieving their fitness goals through a combination of community engagement, personalized guidance, and advanced tracking features. The platform offers a range of tools, including a community chat with a chatbot named Fitbot, sentiment analysis, toxicity detection, censorship, leaderboard, water tracker, steps tracker using Pytesseract for OCR to get steps from fitness bands, sleep tracker, public posts, calorie tracker using CSV, and video exercise using the YouTube API. The project is inspired by the belief in the power of community support to enhance individual fitness journeys.
+A community-driven fitness tracker built for Codingal Hackathon 2024. HealthHarbor combines everyday health tracking (sleep, water, steps, calories) with a moderated group chat, a chatbot check-in ("Fitbot"), and a points-based leaderboard to keep people motivated together instead of alone.
 
-Features:
+## Features
 
-Community Chat with Fitbot: Users can engage in community chat spaces where they can interact with each other and receive personalized fitness guidance from Fitbot. The chatbot utilizes machine learning models for sentiment analysis, toxicity detection, and censorship to ensure a positive and supportive environment.
+- **Dashboard** — daily calories, lifetime steps, water glasses, and points at a glance, plus a YouTube-powered exercise video search.
+- **Sleep tracker** — log a start/end time, see recent nights, and earn points per hour slept.
+- **Water tracker** — one-tap logging of 1/3/5 glasses with a running daily total.
+- **Steps tracker** — manual step entry that earns points per 1,000 steps.
+- **Calorie tracker** — log a food item from a ~190-entry calorie database (`data/food_calories.json`) and see today's total.
+- **Public posts** — share a photo with a caption, like, comment, and share.
+- **Community chat** — create chat spaces, invite members by username, and chat in real time over WebSockets (Flask-SocketIO).
+- **Toxicity & sentiment moderation** — every chat message is optionally screened by external ML models before it's broadcast (see below).
+- **Fitbot check-in** — when the sentiment model flags a message as negative, Fitbot posts a supportive check-in message to the room.
+- **Leaderboard** — ranks everyone by points earned across all trackers and chat activity.
+- **Light/dark theme** — toggle in the navbar, persisted per browser, defaults to system preference.
 
-Leaderboard: The platform includes a leaderboard feature that fosters healthy competition among users, providing motivation to achieve fitness goals.
+## Tech stack
 
-Water Tracker: Users can track their daily water intake to ensure they stay adequately hydrated throughout the day.
+- **Backend:** Python, Flask, Flask-SocketIO (WebSocket chat)
+- **Frontend:** Jinja templates, Bootstrap 5, Bootstrap Icons, vanilla JS
+- **Storage:** flat text files (`users.txt`, `posts.txt`, `tracker_<user>.txt`, `storage/userData.txt`) — no database required
+- **External APIs:** YouTube Data API (exercise videos), plus your own toxicity/sentiment model endpoints (see below)
 
-Steps Tracker: The steps tracker uses Pytesseract for OCR to extract steps data from fitness bands, allowing users to monitor their daily activity levels.
+## Toxicity & sentiment moderation
 
-Sleep Tracker: Users can track their sleep patterns to ensure they are getting enough rest for optimal health and fitness.
+Chat messages are checked against two independently-hosted ML model endpoints before they're shown to the room:
 
-Public Posts: Users can create public posts to share their fitness journey, progress, and tips with the community, promoting a sense of accountability and support.
+| Env var | Purpose |
+|---|---|
+| `TOXICITY_URL` | Endpoint that flags toxic/harmful messages. Flagged messages are replaced with a censored placeholder instead of the original text. |
+| `FEELING_URL` | Endpoint that classifies message sentiment. When it detects a negative emotion, Fitbot posts a check-in message to the room and no points are awarded for that message; otherwise the sender earns +5 points. |
 
-Calorie Tracker: The platform includes a calorie tracker using CSV, allowing users to monitor their calorie intake and expenditure to achieve their weight management goals.
+Both are called by `check_model()` in `app.py`, which POSTs `{"StringInput": "<message>"}` and expects the response body to contain `key:True`/`key:False` lines — the first `key` with value `True` is treated as the flag.
 
-Video Exercise: Users can access video exercises using the YouTube API, providing them with a variety of workout options to suit their preferences and fitness levels.
+**Moderation is optional and fails open by design.** If either env var is unset, or the endpoint times out or errors, the message still sends unmoderated — a downed model never blocks chat. This also means you can run HealthHarbor's core features with zero external services configured; the moderation endpoints are the only feature that needs them.
 
-Tech Stack:
+## Getting started
 
-Frontend: HTML, CSS, JavaScript
-Backend: Python, Flask, FastAPI, uvicorn
-Data Processing: TensorFlow, numpy
-External APIs: YouTube API, ChatGPT API
+Requires Python 3.10+.
 
-Quality and User Experience:
-Health Harbour is designed to be user-friendly, with a focus on supporting users of all fitness levels. The platform's friendly competition element encourages users to stay engaged and motivated, while the user-friendly UI ensures a seamless experience across devices. By integrating advanced technologies like machine learning and OCR, Health Harbour offers a comprehensive and innovative approach to fitness tracking and guidance.
+```bash
+cd FitnessApp
+python3 -m venv .venv
+source .venv/bin/activate
+pip install flask flask-socketio werkzeug requests pillow pandas fuzzywuzzy
+python app.py
+```
 
-Conclusion:
-Health Harbour is a unique and innovative fitness platform that leverages the power of technology and community support to help users achieve their fitness goals. With its range of features and user-friendly design, Health Harbour is poised to make a positive impact on the health and well-being of its users.
+The app starts on `http://localhost:5000`. Two accounts (`Ojas` / `Rael`) already exist in `users.txt` for local testing, or register a new one.
+
+## Environment variables
+
+All are optional — the app runs with sensible defaults if none are set.
+
+| Variable | Default | Description |
+|---|---|---|
+| `SECRET_KEY` | `dev-only-change-me` | Flask session signing key. Set a real secret before deploying anywhere public. |
+| `TOXICITY_URL` | unset (moderation disabled) | Toxicity-check model endpoint, see above. |
+| `FEELING_URL` | unset (moderation disabled) | Sentiment-check model endpoint, see above. |
+| `YOUTUBE_API_KEY` | unset (video search returns no results) | YouTube Data API key for the dashboard's exercise video search. |
+
+## Project structure
+
+```
+FitnessApp/
+  app.py                 Flask app: routes, SocketIO chat, tracker logic
+  templates/              Jinja templates
+  static/                 CSS, JS, uploaded images
+  users.txt, posts.txt,   Flat-file storage — the app's "database"
+  tracker_<user>.txt
+data/
+  food_calories.json      Calorie lookup table used by the calorie tracker
+```
+
+## Credits
+
+Built by **Ojas Kulkarni**, **Deeptarka Dey**, and **Sumaira** for Codingal Hackathon 2024.
+
+## License
+
+[Mozilla Public License 2.0](LICENSE)

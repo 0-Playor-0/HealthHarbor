@@ -1,225 +1,76 @@
-from flask import Flask, render_template, request, redirect, url_for, session, jsonify
-from flask_socketio import SocketIO, emit
-
-import io
-
-from werkzeug.utils import secure_filename
-from flask_socketio import join_room, leave_room, send, SocketIO
+import ast
+import datetime
+import json
+import os
 import random
-from string import ascii_uppercase
-import cv2
-import numpy as np
-
-#import pytesseract
-#pytesseract.pytesseract.tesseract_cmd = r'C:\USers\Ashish\AppData\Local\Program Files\Tesseract-OCR\tesseract.exe'
 
 import requests
-
-import datetime
-from datetime import timezone
-import os
-
+from flask import (Flask, flash, jsonify, redirect, render_template,
+                   request, session, url_for)
+from flask_socketio import SocketIO, join_room, leave_room, send
+from werkzeug.utils import secure_filename
 
 app = Flask(__name__)
-app.config['SECRET_KEY'] = 'secret!'
-socketio = SocketIO(app)
+app.config['SECRET_KEY'] = os.environ.get('SECRET_KEY', 'dev-only-change-me')
 app.config['UPLOAD_FOLDER'] = 'static/uploads'
+app.config['TEMPLATES_AUTO_RELOAD'] = True
+socketio = SocketIO(app)
 
-food_calories = {
-    "artichoke": 60,
-    "arugula": 1,
-    "asparagus": 2,
-    "aubergine": 115,
-    "beetroot": 35,
-    "bell pepper": 15,
-    "black olives": 2,
-    "broccoli": 207,
-    "brussels sprouts": 8,
-    "cabbage": 227,
-    "capsicum": 12,
-    "carrot": 25,
-    "cauliflower": 3,
-    "celery": 6,
-    "chard": 9,
-    "cherry tomato": 20,
-    "chicory": 38,
-    "chinese cabbage": 134,
-    "chives": 1,
-    "collard greens": 12,
-    "corn": 562,
-    "courgette": 33,
-    "creamed spinach": 148,
-    "cucumber": 66,
-    "eggplant": 115,
-    "endive": 87,
-    "fennel": 73,
-    "garlic": 4,
-    "gherkin": 9,
-    "gourd": 108,
-    "green beans": 34,
-    "green olives": 2,
-    "green onion": 5,
-    "horseradish": 7,
-    "kale": 33,
-    "kohlrabi": 108,
-    "kumara": 112,
-    "leek": 54,
-    "lettuce": 90,
-    "mushrooms": 1,
-    "mustard greens": 15,
-    "nori": 1,
-    "okra": 4,
-    "olives": 2,
-    "onion": 34,
-    "parsnips": 128,
-    "peas": 79,
-    "pepper": 20,
-    "potato": 164,
-    "pumpkin": 51,
-    "radishes": 1,
-    "red cabbage": 7,
-    "rutabaga": 147,
-    "shallots": 18,
-    "spinach": 78,
-    "squash": 88,
-    "sweet potato": 112,
-    "tomato": 20,
-    "turnip greens": 34,
-    "turnips": 34,
-    "wasabi": 184,
-    "winter squash": 147,
-    "zucchini": 33,
-    "acai": 20,
-    "apple": 95,
-    "applesauce": 167,
-    "apricot": 17,
-    "avocado": 320,
-    "banana": 111,
-    "blackberries": 62,
-    "blood oranges": 70,
-    "blueberries": 84,
-    "cantaloupe": 23,
-    "cherries": 4,
-    "clementine": 35,
-    "cranberries": 46,
-    "currants": 63,
-    "custard apple": 136,
-    "dates": 20,
-    "figs": 37,
-    "fruit salad": 125,
-    "grapes": 104,
-    "greengage": 2,
-    "guava": 37,
-    "jackfruit": 143,
-    "jujube": 22,
-    "kiwi": 112,
-    "lemon": 17,
-    "lime": 20,
-    "lychees": 7,
-    "mandarin oranges": 47,
-    "mango": 202,
-    "minneola": 70,
-    "mulberries": 60,
-    "nectarine": 66,
-    "orange": 62,
-    "papaya": 215,
-    "passion fruit": 17,
-    "peach": 59,
-    "pear": 101,
-    "persimmon": 32,
-    "physalis": 2,
-    "pineapple": 453,
-    "plantains": 218,
-    "plum": 30,
-    "pomegranate": 234,
-    "quince": 52,
-    "raisins": 434,
-    "rambutan": 7,
-    "raspberries": 64,
-    "rhubarb": 11,
-    "starfruit": 28,
-    "strawberries": 49,
-    "tamarind": 5,
-    "tangerine": 47,
-    "watermelon": 86,
-    "baby back ribs": 360,
-    "bacon and eggs": 539,
-    "baked beans": 244,
-    "bbq ribs": 360,
-    "beef stew": 186,
-    "biryani": 484,
-    "black pudding": 101,
-    "black rice": 323,
-    "blt": 593,
-    "brown rice": 670,
-    "burrito": 326,
-    "butter chicken": 490,
-    "california roll": 33,
-    "chicken caesar salad": 392,
-    "chicken fried steak": 423,
-    "chicken marsala": 2209,
-    "chicken parmesan": 250,
-    "chicken pot pie": 673,
-    "chicken tikka masala": 195,
-    "chili con carne": 266,
-    "chimichanga": 418,
-    "cobb salad": 632,
-    "collard greens": 13,
-    "corn dog": 438,
-    "corned beef hash": 349,
-    "cottage pie": 523,
-    "dal": 304,
-    "deviled eggs": 62,
-    "dim sum": 37,
-    "dosa": 287,
-    "enchiladas": 323,
-    "fajita": 290,
-    "fish and chips": 585,
-    "fried rice": 662,
-    "fried shrimp": 75,
-    "grilled cheese sandwich": 392,
-    "ham and cheese sandwich": 352,
-    "hummus": 435,
-    "jambalaya": 250,
-    "kebab": 774,
-    "lasagne": 284,
-    "mac and cheese": 699,
-    "macaroni and cheese": 699,
-    "mashed potatoes": 174,
-    "meat pie": 290,
-    "meatloaf": 721,
-    "naan": 260,
-    "orange chicken": 420,
-    "pad thai": 375,
-    "paella": 200,
-    "paratha": 260,
-    "pea soup": 190,
-    "peanut butter sandwich": 200,
-    "peking duck": 401,
-    "philly cheese steak": 300,
-    "pizza": 272,
-    "pork chop": 295,
-    "potato salad": 136,
-    "pulled pork sandwich": 551,
-    "ramen": 380,
-    "ravioli": 134,
-    "reuben sandwich": 641,
-    "roast beef": 23,
-    "roast dinner": 240,
-    "samosa": 107,
-    "sausage roll": 361,
-    "sausage rolls": 101,
-    "shepherds pie": 159,
-    "shrimp cocktail": 130,
-    "sloppy joe": 101,
-    "sloppy joes": 397,
-    "spaghetti bolognese": 374,
-    "spring roll": 350,
-    "spring rolls": 350,
-    "taco": 213,
-    "tandoori chicken": 198,
-    "yorkshire pudding": 164
-}
+# Model endpoints. Unset = moderation disabled, chat still works.
+TOXICITY_URL = os.environ.get('TOXICITY_URL')
+FEELING_URL = os.environ.get('FEELING_URL')
+
+USER_DATA_PATH = os.path.join('storage', 'userData.txt')
+
+def load_user_data():
+    """Read storage/userData.txt. Returns [] if missing or empty."""
+    if not os.path.exists(USER_DATA_PATH):
+        return []
+    with open(USER_DATA_PATH) as f:
+        content = f.read().strip()
+    return ast.literal_eval(content) if content else []
+
+
+def save_user_data(users_data):
+    """Write storage/userData.txt, creating the directory if needed."""
+    os.makedirs(os.path.dirname(USER_DATA_PATH), exist_ok=True)
+    with open(USER_DATA_PATH, 'w') as f:
+        f.write(str(users_data))
+
+
+def check_model(endpoint, payload):
+    """Return flag string, or None if clean / model unreachable.
+
+    Fails open on purpose: if the model is down, messages still send.
+    """
+    if not endpoint:
+        return None
+    try:
+        response = requests.post(endpoint, data=payload, timeout=3)
+        if response.status_code != 200:
+            return None
+        for line in response.text.strip().strip('"').split('\\n'):
+            if ':' in line:
+                key, value = line.split(':', 1)
+                if value.strip() == 'True':
+                    return key.strip()
+    except requests.RequestException:
+        return None
+    return None
+
+
+def persist_points(username, points):
+    """Write points back to users.txt so they survive a restart."""
+    if not username:
+        return
+    users = get_users()
+    if username in users:
+        users[username]['points'] = str(points)
+        update_users(users)
+
+FOOD_CALORIES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'food_calories.json')
+with open(FOOD_CALORIES_PATH) as f:
+    food_calories = json.load(f)
 
 
 existingChats = []
@@ -233,8 +84,13 @@ def index():
         posts = get_posts()
         users = get_users()
         total_calories = get_total_calories()
-        step_count = get_total_steps() 
-        return render_template('index.html', quote=quote, greeting=greeting, username=username, posts=posts, users=users, total_calories=total_calories, step_count=step_count)  
+        step_count = get_total_steps()
+        water_count = get_total_water()
+        sleep_history = get_sleep_history()
+        return render_template('index.html', quote=quote, greeting=greeting, username=username,
+                               posts=posts, users=users, total_calories=total_calories,
+                               step_count=step_count, water_count=water_count,
+                               sleep_history=sleep_history)
     return redirect(url_for('login'))
 
 
@@ -248,7 +104,8 @@ def login():
             session['username'] = username
             return redirect(url_for('index'))
         else:
-            return 'Invalid username or password'
+            flash('Invalid username or password', 'error')
+            return redirect(url_for('login'))
     return render_template('login.html')
 
 
@@ -257,11 +114,16 @@ def register():
     if request.method == 'POST':
         username = request.form['username']
         password = request.form['password']
+        if ':' in username or ':' in password:
+            flash("Username and password can't contain ':'", 'error')
+            return redirect(url_for('register'))
         users = get_users()
         if username in users:
-            return 'Username already exists'
+            flash('Username already exists', 'error')
+            return redirect(url_for('register'))
         else:
             save_user(username, password)
+            flash('Account created, please log in', 'success')
             return redirect(url_for('login'))
     return render_template('register.html')
 
@@ -292,6 +154,7 @@ def profile():
                 for user, data in users.items():
                     file.write(f"{user}:{data['password']}:{data['age']}:{data['location']}:{data['weight']}:{data['height']}:{data['goal']}:{data['activity']}:{data['points']}\n")
             session['profile'] = users[username]
+            flash('Profile updated', 'success')
             return redirect(url_for('index'))
         else:
             user_info = users.get(username, {})
@@ -365,69 +228,121 @@ def search_videos():
     if not activity:
         return jsonify({'error': 'No activity provided'}), 400
 
-    api_key = 'AIzaSyCa8CbpmSUMPu7yBkY0LXpCCpJl_KwufLQ'
-  
-    query = f'{activity} stock video'
-    url = f'https://www.googleapis.com/youtube/v3/search?q={query}&key={api_key}&part=snippet&type=video&maxResults=1'
-    response = requests.get(url)
-    data = response.json()
+    api_key = os.environ.get('YOUTUBE_API_KEY')
+    if not api_key:
+        return jsonify({'items': []})
 
-    return jsonify(data)
+    url = ('https://www.googleapis.com/youtube/v3/search'
+           f'?q={activity} stock video&key={api_key}'
+           '&part=snippet&type=video&maxResults=1')
+    try:
+        response = requests.get(url, timeout=5)
+        if response.status_code != 200:
+            return jsonify({'items': []})
+        return jsonify(response.json())
+    except (requests.RequestException, ValueError):
+        return jsonify({'items': []})
 
 
 @app.route('/add_food', methods=['POST'])
 def add_food():
+    if 'username' not in session:
+        return redirect(url_for('login'))
     food_item = request.form['food_item']
     if food_item.lower() in food_calories:
         calories = food_calories[food_item.lower()]
         tracker_filename = f'tracker_{session["username"]}.txt'
         with open(tracker_filename, 'a') as tracker_file:
             tracker_file.write(f"Food:{food_item.capitalize()}:{calories}\n")
-        return redirect(url_for('index'))
+        flash(f'Logged {food_item.capitalize()} ({calories} kcal)', 'success')
     else:
-        return "Food item not found in the database"
+        flash(f'"{food_item}" is not in our food database', 'error')
+    return redirect(url_for('index'))
 
-@app.route('/share_post/<int:post_index>')
+@app.route('/share_post/<int:post_index>', methods=['POST'])
 def share_post(post_index):
-    
+
     return redirect(url_for('index'))
 
 
 @app.route('/sleep', methods=['GET', 'POST'])
 def sleep():
-    if 'username' in session:
-        username = session['username']
-        if request.method == 'POST':
-            sleep_start_str = request.form.get('sleep_start', '')
-            sleep_end_str = request.form.get('sleep_end', '')
-            if sleep_start_str and sleep_end_str:
-                try:
-                    sleep_start = datetime.datetime.strptime(sleep_start_str, '%Y-%m-%dT%H:%M')
-                    sleep_end = datetime.datetime.strptime(sleep_end_str, '%Y-%m-%dT%H:%M')
-                    if sleep_end > sleep_start:
-                        sleep_duration = sleep_end - sleep_start
-                        hours, remainder = divmod(sleep_duration.seconds, 3600)
-                        minutes, _ = divmod(remainder, 60)
-                        total_hours = hours + (minutes / 60)
-                        print(total_hours)
-                        points_earned = int(total_hours) * 10
-                        print(points_earned)
-                        tracker_filename = f'tracker_{username}.txt'
-                        if not os.path.exists(tracker_filename):
-                            with open(tracker_filename, 'w') as tracker_file:
-                                tracker_file.write('Sleep tracker\n\n')
-                        with open(tracker_filename, 'a') as tracker_file:
-                            tracker_file.write(f"{sleep_start.strftime('%Y-%m-%d %H:%M:%S')} - {sleep_end.strftime('%Y-%m-%d %H:%M:%S')} ({total_hours:.1f} hours)\n")
-                        users = get_users()
-                        users[username]['points'] = str(int(users[username]['points']) + points_earned)
-                        update_users(users)
-                        return redirect(url_for('index'))
-                    else:
-                        return 'End time should be after start time'
-                except ValueError:
-                    return 'Invalid date format'
-        return render_template('sleep.html')
-    return redirect(url_for('login'))
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    username = session['username']
+    if request.method == 'GET':
+        return redirect(url_for('index'))
+
+    sleep_start_str = request.form.get('sleep_start', '')
+    sleep_end_str = request.form.get('sleep_end', '')
+    if sleep_start_str and sleep_end_str:
+        try:
+            sleep_start = datetime.datetime.strptime(sleep_start_str, '%Y-%m-%dT%H:%M')
+            sleep_end = datetime.datetime.strptime(sleep_end_str, '%Y-%m-%dT%H:%M')
+            if sleep_end > sleep_start:
+                sleep_duration = sleep_end - sleep_start
+                hours, remainder = divmod(sleep_duration.seconds, 3600)
+                minutes, _ = divmod(remainder, 60)
+                total_hours = hours + (minutes / 60)
+                points_earned = int(total_hours) * 10
+                tracker_filename = f'tracker_{username}.txt'
+                if not os.path.exists(tracker_filename):
+                    with open(tracker_filename, 'w') as tracker_file:
+                        tracker_file.write('Sleep tracker\n\n')
+                with open(tracker_filename, 'a') as tracker_file:
+                    tracker_file.write(f"{sleep_start.strftime('%Y-%m-%d %H:%M:%S')} - {sleep_end.strftime('%Y-%m-%d %H:%M:%S')} ({total_hours:.1f} hours)\n")
+                users = get_users()
+                users[username]['points'] = str(int(users[username]['points']) + points_earned)
+                update_users(users)
+                flash(f'Logged {total_hours:.1f} hours of sleep (+{points_earned} points)', 'success')
+                return redirect(url_for('index'))
+            else:
+                flash('End time should be after start time', 'error')
+        except ValueError:
+            flash('Invalid date format', 'error')
+    else:
+        flash('Please provide both a start and end time', 'error')
+    return redirect(url_for('index'))
+
+
+@app.route('/add_water', methods=['POST'])
+def add_water():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    username = session['username']
+    try:
+        glasses = int(request.form.get('glasses', 1))
+    except ValueError:
+        glasses = 1
+    glasses = max(1, min(glasses, 20))
+    tracker_filename = f'tracker_{username}.txt'
+    with open(tracker_filename, 'a') as tracker_file:
+        tracker_file.write(f"Water:{glasses}\n")
+    flash(f'Logged {glasses} glass(es) of water', 'success')
+    return redirect(url_for('index'))
+
+
+@app.route('/step_tracker', methods=['POST'])
+def step_tracker():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    username = session['username']
+    try:
+        steps = int(request.form.get('steps', 0))
+    except ValueError:
+        steps = 0
+    if steps <= 0:
+        flash('Enter a valid step count', 'error')
+        return redirect(url_for('index'))
+    tracker_filename = f'tracker_{username}.txt'
+    with open(tracker_filename, 'a') as tracker_file:
+        tracker_file.write(f"Steps:{steps}\n")
+    users = get_users()
+    if username in users:
+        users[username]['points'] = str(int(users[username]['points']) + steps // 1000 * 10)
+        update_users(users)
+    flash(f'Logged {steps} steps', 'success')
+    return redirect(url_for('index'))
 
 
 rooms = {}
@@ -435,161 +350,163 @@ UserData = None
 
 @app.route("/community", methods=["POST", "GET"])
 def community():
-    UserDataF = open('storage\\userData.txt','r')
-    UsersData = eval(UserDataF.read())
+    if 'username' not in session:
+        return redirect(url_for('login'))
+
+    UsersData = load_user_data()
     myUser = session['username']
     existsClient1 = False
-    
-    print(rooms)
+    ClientUser = None
 
-    if len(UsersData)>0:
-        for ClientUser in UsersData:
-            if ClientUser['user'] == myUser:
+    if len(UsersData) > 0:
+        for candidate in UsersData:
+            if candidate['user'] == myUser:
                 existsClient1 = True
+                ClientUser = candidate
                 break
-    #Adding the new member when accessed:
-    #Now you can use the chat_name variable in your Flask route logic
-    #Adding the new member when accessed
 
     if request.method == "POST":
         chat_name = request.form.get('newChatName')
         chat_code = request.form.get('newChatCode')
         room = chat_name
-        
-        if room not in rooms:
+
+        if room and room not in rooms:
             rooms[room] = {"members": 0, "messages": []}
             session['room'] = room
-        
+
         currentChatName = request.form.get('chatName')
         memberName = request.form.get('memberName')
-        print(memberName,currentChatName)
         Saved = None
-        if len(UsersData)>0:
+
+        if len(UsersData) > 0:
             existsClient = False
             for ClientUser in UsersData:
                 existsChat = False
                 if ClientUser['user'] == myUser:
                     existsClient = True
-                    if len(ClientUser['chat_spaces'])>0:
+                    if len(ClientUser['chat_spaces']) > 0:
                         for ChatSpaceOfUser in ClientUser['chat_spaces']:
-                            if memberName!=None:
-                                print(ChatSpaceOfUser, ClientUser)
-                                if ChatSpaceOfUser['chat_name'] == currentChatName and memberName not in ChatSpaceOfUser['chat_members']:
+                            if memberName is not None:
+                                if (ChatSpaceOfUser['chat_name'] == currentChatName
+                                        and memberName not in ChatSpaceOfUser['chat_members']):
                                     ChatSpaceOfUser['chat_members'].append(memberName)
                                     doesExist = False
                                     Saved = ChatSpaceOfUser
-                                    if len(ChatSpaceOfUser['chat_members'])>1:
+
+                                    if len(ChatSpaceOfUser['chat_members']) > 1:
                                         for ClientUserX in UsersData:
                                             if ClientUserX['user'] == memberName:
-                                                if Saved != None:
+                                                if Saved is not None:
                                                     ClientUserX['chat_spaces'].append(Saved)
-                                            with open('storage\\userData.txt','w') as file:
-                                                file.write(str(UsersData))
-                                                file.close()
-                                            if ClientUserX['user'] != myUser and ClientUserX['user']!=memberName and ClientUserX['user'] in ChatSpaceOfUser['chat_members']:
+                                                doesExist = True
+                                            elif (ClientUserX['user'] != myUser
+                                                    and ClientUserX['user'] in ChatSpaceOfUser['chat_members']):
                                                 for ChatSpaceOfUserX in ClientUserX['chat_spaces']:
                                                     if ChatSpaceOfUserX['chat_name'] == currentChatName:
                                                         ChatSpaceOfUserX['chat_members'] = ChatSpaceOfUser['chat_members']
-                                            if ClientUserX['user']==memberName:
-                                                doesExist = True
 
-                                    if doesExist == False:
-                                        ClientUserNew = {'user':memberName,'chat_spaces':[]}
-                                        if Saved != None:
+                                    if not doesExist:
+                                        ClientUserNew = {'user': memberName, 'chat_spaces': []}
+                                        if Saved is not None:
                                             ClientUserNew['chat_spaces'].append(Saved)
                                         UsersData.append(ClientUserNew)
-                                    with open('storage\\userData.txt','w') as file:
-                                        file.write(str(UsersData))
-                                        file.close()
-                                
-                                    
-                                    
-                            
+
+                                    save_user_data(UsersData)
+
                             if ChatSpaceOfUser['chat_name'] == chat_name:
                                 existsChat = True
-                                
-                    if existsChat != True and chat_name != None and chat_code != None:
-                        ChatSpaceOfUser = {'chat_name':chat_name,'chat_code':chat_code,'chat_members':[myUser]}
+
+                    if not existsChat and chat_name is not None and chat_code is not None:
+                        ChatSpaceOfUser = {
+                            'chat_name': chat_name,
+                            'chat_code': chat_code,
+                            'chat_members': [myUser],
+                        }
                         ClientUser['chat_spaces'].append(ChatSpaceOfUser)
-                        with open('storage\\userData.txt','w') as file:
-                            file.write(str(UsersData))
-                            file.close()
-                        
-                        
-                        # Pass UserData to the frontend
-                        return render_template("chat.html", existingChats=existingChats, userData=ClientUser['chat_spaces'])
-                        
-                    else:
-                        return render_template("chat.html",userData = ClientUser['chat_spaces'])
-                    
-            
-                        
-                                
+                        save_user_data(UsersData)
+                        return render_template("chat.html",
+                                               existingChats=existingChats,
+                                               userData=ClientUser['chat_spaces'])
 
-            
-            if existsClient == False and chat_name!=None and chat_code !=None:
-                ClientUser = {'user':myUser,'chat_spaces':[]}
-                ChatSpaceOfUser = {'chat_name':chat_name,'chat_code':chat_code,'chat_members':[myUser]}
-                ClientUser['chat_spaces'].append(ChatSpaceOfUser)
-                UsersData.append(ClientUser)
-                with open('storage\\userData.txt','w') as file:
-                    file.write(str(UsersData))
-                    file.close()
-                
-                # If the request method is GET, simply render the chat.html template
-                return render_template("chat.html", existingChats=existingChats, userData=ClientUser['chat_spaces'])
+                    return render_template("chat.html", userData=ClientUser['chat_spaces'])
 
-        else:
-            if chat_name != None and chat_code != None:
-                ClientUser = {'user':myUser,'chat_spaces':[]}
-                ChatSpaceOfUser = {'chat_name':chat_name,'chat_code':chat_code,'chat_members':[myUser]}
-                ClientUser['chat_spaces'].append(ChatSpaceOfUser)
+            if not existsClient and chat_name is not None and chat_code is not None:
+                ClientUser = {'user': myUser, 'chat_spaces': []}
+                ClientUser['chat_spaces'].append({
+                    'chat_name': chat_name,
+                    'chat_code': chat_code,
+                    'chat_members': [myUser],
+                })
                 UsersData.append(ClientUser)
-                with open('storage\\userData.txt','w') as file:
-                    file.write(str(UsersData))
-                    file.close()
-                
-                # If the request method is GET, simply render the chat.html template
-                return render_template("chat.html", existingChats=existingChats, userData=ClientUser['chat_spaces'])
-            else:
-                if len(UsersData)>0 and existsClient1 == True:
-                    return render_template("chat.html",userData=ClientUser['chat_spaces'])
-                else:
-                    return render_template("chat.html")
-        
-    else:
-        if len(UsersData)>0 and existsClient1 == True:
-            return render_template("chat.html",userData=ClientUser['chat_spaces'])
-        else:
-            return render_template("chat.html")
+                save_user_data(UsersData)
+                return render_template("chat.html",
+                                       existingChats=existingChats,
+                                       userData=ClientUser['chat_spaces'])
+
+            # Was falling through and returning None -> HTTP 500
+            return render_template("chat.html", existingChats=existingChats)
+
+        if chat_name is not None and chat_code is not None:
+            ClientUser = {'user': myUser, 'chat_spaces': []}
+            ClientUser['chat_spaces'].append({
+                'chat_name': chat_name,
+                'chat_code': chat_code,
+                'chat_members': [myUser],
+            })
+            UsersData.append(ClientUser)
+            save_user_data(UsersData)
+            return render_template("chat.html",
+                                   existingChats=existingChats,
+                                   userData=ClientUser['chat_spaces'])
+
+        return render_template("chat.html")
+
+    if existsClient1 and ClientUser is not None:
+        return render_template("chat.html", userData=ClientUser['chat_spaces'])
+    return render_template("chat.html")
         
 @app.route("/community/<room_name>")
 def roomF(room_name):
-    print(room_name)
+    if 'username' not in session:
+        return redirect(url_for('login'))
+
     room = str(room_name)
-    session['room'] = str(room_name)
-    #Based on the room_name and currentUser find out the roomCode.
-    print(rooms)
-    if room is None or room not in rooms:
+    session['room'] = room
+
+    if room not in rooms:
         rooms[room] = {"members": 0, "messages": []}
-        return render_template("room.html", code=room, messages=rooms[room]["messages"], name = session['username'])
 
-    return render_template("room.html", room_name=room, messages=rooms[room]["messages"], name=session['username'])
-
+    return render_template("room.html",
+                           room_name=room,
+                           code=room,
+                           messages=rooms[room]["messages"],
+                           name=session['username'])
 
 
 @app.route('/leaderboard')
 def leaderboard():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+
     users = get_users()
-    sorted_users = sorted(users.items(), key=lambda x: int(x[1]['points']), reverse=True)
-    leaderboard_data = [{'username': username, 'points': user_info['points']} for username, user_info in sorted_users]
-    UserClient = session['username']
-    for user in range(len(leaderboard_data)):
-        if UserClient == leaderboard_data[user]['username']:
-            position = user
+    sorted_users = sorted(users.items(),
+                          key=lambda x: int(x[1]['points']),
+                          reverse=True)
+    leaderboard_data = [
+        {'username': username, 'points': info['points']}
+        for username, info in sorted_users
+    ]
+
+    position = None
+    for index, entry in enumerate(leaderboard_data):
+        if entry['username'] == session['username']:
+            position = index + 1
             break
-    print(position+1)
-    return render_template('leaderboard.html', leaderboard=leaderboard_data)
+
+    return render_template('leaderboard.html',
+                           leaderboard=leaderboard_data,
+                           position=position)
+
 '''
 @app.route('/step_tracker', methods=['POST'])
 def step_tracker():
@@ -640,12 +557,21 @@ def update_users(users):
         for username, data in users.items():
             file.write(f"{username}:{data['password']}:{data['age']}:{data['location']}:{data['weight']}:{data['height']}:{data['goal']}:{data['activity']}:{data['points']}\n")
 
+FALLBACK_QUOTES = [
+    "The only bad workout is the one that didn't happen.",
+    "Take care of your body. It's the only place you have to live.",
+    "Small steps every day add up to big results.",
+]
+
 def get_random_quote():
-    response = requests.get('https://api.quotable.io/random')
-    if response.status_code == 200:
-        data = response.json()
-        return data['content']
-    return 'No quote available'
+    """Fetch a motivational quote. Falls back to a local list if unavailable."""
+    try:
+        response = requests.get('https://api.quotable.io/random', timeout=3)
+        if response.status_code == 200:
+            return response.json()['content']
+    except (requests.RequestException, KeyError, ValueError):
+        pass
+    return random.choice(FALLBACK_QUOTES)
 
 def get_greeting():
   current_time = datetime.datetime.now()
@@ -682,8 +608,6 @@ def save_post(image_filename, caption, username):
 
 
 
-from PIL import Image    
-
 def get_total_calories():
     tracker_filename = f'tracker_{session["username"]}.txt'
     total_calories = 0
@@ -713,161 +637,91 @@ def get_total_steps():
                     pass
     return total_steps
 
-import json
-import requests
-url = 'https://1a78-35-231-209-227.ngrok-free.app/toxicity_pred'
-furl = 'https://7d13-35-221-10-117.ngrok-free.app/feeling_pred'
 
-import re
+def get_total_water():
+    tracker_filename = f'tracker_{session["username"]}.txt'
+    total_water = 0
+    with open(tracker_filename, 'r') as tracker_file:
+        for line in tracker_file:
+            parts = line.strip().split(':')
+            if len(parts) == 2 and parts[0] == 'Water':
+                try:
+                    total_water += int(parts[1])
+                except ValueError:
+                    pass
+    return total_water
+
+
+def get_sleep_history(limit=5):
+    """Most recent sleep log lines for the current user, newest first."""
+    tracker_filename = f'tracker_{session["username"]}.txt'
+    if not os.path.exists(tracker_filename):
+        return []
+    entries = []
+    with open(tracker_filename, 'r') as tracker_file:
+        for line in tracker_file:
+            line = line.strip()
+            if ' - ' in line and line.endswith('hours)'):
+                entries.append(line)
+    return list(reversed(entries))[:limit]
+
 
 @socketio.on("message")
 def message(data):
-    session['feeling'] = "okay"
-    # Update user points
     if 'message' not in data:
-        print("Error: 'message' property is missing in the data")
         return
-    
-    users = get_users()
-    UserClient = session.get('username')
-    if UserClient in users:
-        session['points'] = int(users[UserClient]['points'])
 
-    print("Message received:", data)
     room = session.get('room')
     if room not in rooms:
-        return 
-    
-    # The code for toxicity detection and content filtering remains unchanged
-
-    input_data_for_model = {
-        'StringInput': str(data.get("message"))
-    }
-
-    input_json = json.dumps(input_data_for_model)
-    response = requests.post(url, data=input_json)
-
-    if response.status_code == 200:
-        response_text = str(response.text.strip().strip('"'))
-        print(response_text)
-    else:
-        print(f"Error: {response.status_code} {response.text}")    
         return
 
-    response_lines = response_text.strip().split('\\n')
-    print(response_lines)
+    username = session.get('username')
+    users = get_users()
+    if username in users:
+        session['points'] = int(users[username]['points'])
+    session.setdefault('points', 0)
+    session['feeling'] = "okay"
 
-    flag = None
-    for line in response_lines:
-        print(line)
-        if ':' in line:
-            key, value = line.split(':', 1)
-            if value.strip() == 'True':
-                flag = key.strip()
-                break
+    text = data.get("message", "")
+    payload = json.dumps({'StringInput': str(text)})
 
+    # --- Toxicity check: censor before broadcast ---
+    flag = check_model(TOXICITY_URL, payload)
     if flag:
         content = {
             "name": "",
-            "message": f"This message has been censored due to being {flag}."
+            "message": f"This message has been censored due to being {flag}.",
         }
-    else:       
-        content = {
-            "name": session.get('username', ""),
-            "message": data.get("message", "")
-        }
-    
-    fesponse = requests.post(furl, data=input_json)
-
-    if fesponse.status_code == 200:
-        fesponse_text = str(fesponse.text.strip().strip('"'))
     else:
-        print(f"Error: {fesponse.status_code} {fesponse.text}")    
+        content = {"name": username or "", "message": text}
 
-    fesponse_lines = fesponse_text.strip().split('\\n')
-    print(fesponse_lines)
-
-    Flag = None
-    for line in fesponse_lines:
-        print(line)
-        if ':' in line:
-            key, value = line.split(':', 1)
-            if value.strip() == 'True':
-                Flag = key.strip()
-                break
-    feeling_content = {}
-    if Flag == None:        
-        session['points'] += 5
-        if not data.get("message").strip().lower().startswith("@fitbot"):
-            session['feeling'] = "Ok"
-    else:
-        session['feeling'] = Flag
-        if Flag == "liwc_negative_emotion":
-            Flag = "negative"
-        # Prepare content for Fitbot response
-        feeling_content = {
-            "name": "Fitbot",
-            "message": "Hey! are you feeling alright? "+ session['username'] +". We have noticed that you are feeling " + Flag + ". Would you like to talk about it?"
-        }
-        
-        
-    
     send(content, to=room)
     rooms[room]["messages"].append(content)
-    print(f"{session.get('username')} said: {data.get('message', '')}")
 
-    # Send Fitbot response to the room
-    send(feeling_content, to=room)
-    rooms[room]["messages"].append(feeling_content)
+    # --- Sentiment check: Fitbot only speaks when something is detected ---
+    feeling_flag = check_model(FEELING_URL, payload)
+    feeling_content = {}
 
-    # Check if the message starts with "@Fitbot" (case insensitive)
-    if data.get("message").strip().lower().startswith("@fitbot"):
-        import openai
-
-        # Call ChatGPT API to generate a response
-        input_text = f"Scenario: I am feeling {session['feeling']}.Keep what im feeling in mind while responding Query: " + data.get("message")
-        input_text = str(input_text)        
-        # Call function to generate response from ChatGPT model
-        fitbot_response = generate_chatgpt_response(input_text)
-        
-        # Prepare content for Fitbot response
-        fitbot_content = {
+    if feeling_flag is None:
+        session['points'] += 5
+        session['feeling'] = "Ok"
+    else:
+        session['feeling'] = feeling_flag
+        display = ("negative" if feeling_flag == "liwc_negative_emotion"
+                   else feeling_flag)
+        feeling_content = {
             "name": "Fitbot",
-            "message": fitbot_response
+            "message": (f"Hey! Are you feeling alright, {username}? "
+                        f"We noticed you're feeling {display}. "
+                        f"Would you like to talk about it?"),
         }
-        
-        # Send Fitbot response to the room
-        send(fitbot_content, to=room)
-        rooms[room]["messages"].append(fitbot_content)
-        
-        # Update user points
-        session['points'] -= 5
-    # Check if the message starts with "@Fitbot" (case insensitive)
-    if data.get("message").strip().lower().startswith("@picbot"):
-        import openai
 
+    if feeling_content:
+        send(feeling_content, to=room)
+        rooms[room]["messages"].append(feeling_content)
 
+    persist_points(username, session['points'])
 
-        # Call ChatGPT API to generate a response
-        input_text = data['message']
-        input_text = str(input_text)        
-        # Call function to generate response from ChatGPT model
-        picbot_response = generate_dalle_response(input_text)
-        
-        # Prepare content for Fitbot response
-        picbot_content = {
-            "name": "Picbot",
-            "message": picbot_response
-        }
-        
-        # Send Fitbot response to the room
-        send(picbot_content, to=room)
-        rooms[room]["messages"].append(picbot_content)
-        
-        # Update user points
-        session['points'] -= 5
-
-    
 
 @socketio.on("connect")
 def connect(auth):
@@ -903,70 +757,5 @@ def disconnect():
     send({"name": name, "message": "has left the room"}, to=room)
     print(f"{name} has left the room {room}")
 
-def generate_dalle_response(message):
-    import openai
-
-    openai.api_key = os.environ["OPENAI_API_KEY"]
-
-    prompt = message
-
-    image_resp = openai.create(prompt="message", n=4, size="512x512")
-
-    print(image_resp.data[0].url)
-
-    return image_resp.data[0].url
-
-
-def generate_chatgpt_response(message):
-    import openai
-
-    openai.api_key = os.environ["OPENAI_API_KEY"]
-    # API key here
-
-    prompt = message
-
-    response = openai.ChatCompletion.create(
-        model="gpt-3.5-turbo",
-        messages=[
-            {"role": "system", "content": "You are a helpful chat assistant fitbot who helps users with fitness, mental health and meditation related queries. Also you keep the users engaged."},
-            {"role": "user", "content": prompt},
-        ],
-        temperature=0.5,
-        max_tokens=250,
-    )
-
-    return response.choices[0].message.content.strip()
-
-'''
-def get_step_count():
-    if 'image' not in request.files:
-        return '0'
-
-    image_file = request.files['image']
-    image = Image.open(io.BytesIO(image_file.read()))
-
-    ocr_text = pytesseract.image_to_string(image)
-    step_count = extract_numerical_part(ocr_text)
-
-    
-    username = session.get('username')
-    if username:
-        tracker_filename = f'tracker_{username}.txt'
-        with open(tracker_filename, 'a') as tracker_file:
-            tracker_file.write(f"Steps:{step_count}\n")
-
-   
-        users = get_users()
-        if username in users:
-            users[username]['points'] = str(int(users[username]['points']) + step_count // 1000 * 10)
-            update_users(users)
-
-    return redirect(url_for('index'))
-
-def extract_numerical_part(text):
-    numerical_part = ''.join(filter(str.isdigit, text))
-    return int(numerical_part) if numerical_part else 0
-'''
-    
 if __name__ == '__main__':
-    socketio.run(app)
+    socketio.run(app, allow_unsafe_werkzeug=True)

@@ -4,3 +4,9 @@ Sleep tracker
 Food:Potato:164
 Food:Black rice:323
 Steps:6320
+Food:Potato:164
+Water:3
+Food:Pizza:272
+Steps:4500
+2026-08-14 22:00:00 - 2026-08-15 06:00:00 (8.0 hours)
+Food:Mango:202
