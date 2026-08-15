@@ -1,1 +1,0 @@
-[{'user': 'Ojas', 'chat_spaces': [{'chat_name': 'Heya', 'chat_code': '431', 'chat_members': ['Ojas']}]}]
